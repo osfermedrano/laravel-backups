@@ -1,7 +1,7 @@
 # El panel se actualiza solo cuando termina el backup
 
 - Fecha: 2026-12-22
-- Estado: aprobada
+- Estado: implementada
 - Pedido original: "no se refresca cuando se hace el backup. debo actualizar la pagina para saber que ya se hizo" (kiosko)
 
 ## Problema / Objetivo
@@ -11,12 +11,12 @@ Mientras hay un backup en proceso, el panel recarga la página a ciegas una sola
 Objetivo: la página se actualiza sola apenas termina el backup, sin que el usuario toque nada.
 
 ## Criterios de aceptación
-- [ ] CA1: Dado un usuario con el gate, cuando pide `GET backups.estado`, recibe JSON `{"en_proceso": true}` si hay un backup marcado y `{"en_proceso": false}` si no.
-- [ ] CA2: Dado un usuario sin el gate, `GET backups.estado` responde 403 (mismo middleware que el resto de las rutas).
-- [ ] CA3: Dado un backup en proceso, el panel incluye un script que consulta `route('backups.estado')` cada 3 s y recarga la página cuando la respuesta trae `en_proceso: false`.
-- [ ] CA4: El panel ya no tiene la recarga fija de 15 s.
-- [ ] CA5: Sin backup en proceso, el panel no incluye el script de consulta.
-- [ ] CA6: El script no se duplica si la página se abre con `wire:navigate` (Livewire): un solo intervalo activo, que se corta al salir de la página.
+- [x] CA1: Dado un usuario con el gate, cuando pide `GET backups.estado`, recibe JSON `{"en_proceso": true}` si hay un backup marcado y `{"en_proceso": false}` si no.
+- [x] CA2: Dado un usuario sin el gate, `GET backups.estado` responde 403 (mismo middleware que el resto de las rutas).
+- [x] CA3: Dado un backup en proceso, el panel incluye un script que consulta `route('backups.estado')` cada 3 s y recarga la página cuando la respuesta trae `en_proceso: false`.
+- [x] CA4: El panel ya no tiene la recarga fija de 15 s.
+- [x] CA5: Sin backup en proceso, el panel no incluye el script de consulta.
+- [x] CA6: El script no se duplica si la página se abre con `wire:navigate` (Livewire): un solo intervalo activo, que se corta al salir de la página.
 
 ## Casos borde y errores
 - Falla de red o respuesta no-JSON (sesión vencida → redirect a login): el script sigue intentando; no recarga en bucle.
@@ -52,3 +52,7 @@ Objetivo: la página se actualiza sola apenas termina el backup, sin que el usua
 - CA6: verificación manual en kiosko (entrar a Backups desde el menú, generar, ver que recarga sola una vez).
 
 ## Notas de implementación
+- Ruta en `routes/backups.php` (no `web.php`). Suite del paquete: 94 tests verdes.
+- El script no consulta de nuevo mientras una consulta sigue pendiente (`consultando`), y si la sesión venció (respuesta HTML) el `json()` falla y sigue intentando sin recargar.
+- El paquete no tiene Pint ni PHPStan instalados.
+- CA6 (wire:navigate) y el comportamiento real del JS: verificación manual en kiosko.

@@ -58,6 +58,7 @@ Gate::define('backups.gestionar', fn ($user) => $user->is_admin);
 ```php
 'header' => ['titulo' => 'Backups', 'vista' => 'backups-header'], // resources/views/backups-header.blade.php
 ```
+- Mientras hay un backup en proceso, el panel consulta `GET /admin/backups/estado` (ruta `backups.estado`, mismo gate) cada 3 s y recarga la página apenas termina. Responde `{"en_proceso": true|false}`.
 - Embebido en tu página de configuración:
 
 ```blade
