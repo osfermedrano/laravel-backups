@@ -10,6 +10,7 @@ Route::prefix(config('backups.rutas.prefijo', 'admin/backups'))
     ->group(function () {
         Route::get('/', [BackupsController::class, 'index'])->name('index');
         Route::post('/generar', [BackupsController::class, 'generar'])->name('generar');
+        Route::get('/estado', [BackupsController::class, 'estado'])->name('estado');
         Route::get('/google/conectar', [GoogleDriveController::class, 'conectar'])->name('google.conectar');
         Route::get('/google/callback', [GoogleDriveController::class, 'callback'])->name('google.callback');
         Route::post('/google/desconectar', [GoogleDriveController::class, 'desconectar'])->name('google.desconectar');

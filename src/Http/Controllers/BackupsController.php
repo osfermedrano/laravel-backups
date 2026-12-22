@@ -2,6 +2,7 @@
 
 namespace Osfermedrano\Backups\Http\Controllers;
 
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
 use Osfermedrano\Backups\Backup\EstadoBackup;
@@ -27,6 +28,12 @@ class BackupsController extends Controller
         }
 
         return view('backups::pagina');
+    }
+
+    /** Lo consulta el panel mientras hay un backup en proceso, para recargar apenas termina. */
+    public function estado(EstadoBackup $estado): JsonResponse
+    {
+        return response()->json(['en_proceso' => $estado->enProceso()]);
     }
 
     public function generar(Request $request, EstadoBackup $estado)

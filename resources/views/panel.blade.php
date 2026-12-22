@@ -141,9 +141,40 @@
                 <svg class="w-5 h-5 shrink-0 animate-spin" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 0 1 8-8v4a4 4 0 0 0-4 4H4z"></path></svg>
                 <span><strong>Backup en proceso…</strong> Podés seguir trabajando; te avisamos cuando termine.</span>
             </span>
-            <a href="" class="font-semibold underline shrink-0">Actualizar</a>
+            <a href="" class="font-semibold underline shrink-0" data-backups-estado="{{ route('backups.estado') }}">Actualizar</a>
         </div>
-        <script>setTimeout(function () { location.reload(); }, 15000);</script>
+        <script>
+            (function () {
+                // Pregunta cada 3 s si el backup sigue en proceso y recarga una sola vez cuando termina.
+                // Un solo intervalo aunque la página llegue con wire:navigate; se corta al salir.
+                var enlace = document.querySelector('[data-backups-estado]');
+                if (! enlace) { return; }
+                if (window.__backupsEstado) { clearInterval(window.__backupsEstado); }
+
+                var url = enlace.getAttribute('data-backups-estado');
+                var consultando = false;
+
+                window.__backupsEstado = setInterval(function () {
+                    if (consultando) { return; }
+                    consultando = true;
+                    fetch(url, { headers: { 'Accept': 'application/json' }, credentials: 'same-origin' })
+                        .then(function (r) { return r.ok ? r.json() : null; })
+                        .then(function (datos) {
+                            if (datos && datos.en_proceso === false) {
+                                clearInterval(window.__backupsEstado);
+                                window.__backupsEstado = null;
+                                location.reload();
+                            }
+                        })
+                        .catch(function () {})
+                        .finally(function () { consultando = false; });
+                }, 3000);
+
+                document.addEventListener('livewire:navigating', function () {
+                    if (window.__backupsEstado) { clearInterval(window.__backupsEstado); window.__backupsEstado = null; }
+                }, { once: true });
+            })();
+        </script>
     @endif
 
     @if (! $ultimo && ! $sinPassword)
