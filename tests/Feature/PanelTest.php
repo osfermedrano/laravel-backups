@@ -146,4 +146,51 @@ class PanelTest extends TestCase
         $this->assertFalse(class_exists(\Livewire\Livewire::class), 'El entorno de tests del paquete no debe tener Livewire');
         $this->actingAs($this->admin())->get(route('backups.index'))->assertOk();
     }
+
+    // Spec 2026-12-22-panel-se-actualiza-al-terminar
+
+    public function test_estado_informa_si_hay_backup_en_proceso()
+    {
+        $admin = $this->admin();
+
+        $this->actingAs($admin)->getJson(route('backups.estado'))
+            ->assertOk()
+            ->assertExactJson(['en_proceso' => false]);
+
+        app(EstadoBackup::class)->marcar($admin->id);
+
+        $this->actingAs($admin)->getJson(route('backups.estado'))
+            ->assertOk()
+            ->assertExactJson(['en_proceso' => true]);
+    }
+
+    public function test_estado_requiere_el_gate()
+    {
+        $this->getJson(route('backups.estado'))->assertUnauthorized();
+        $this->actingAs($this->usuarioComun())->getJson(route('backups.estado'))->assertForbidden();
+    }
+
+    public function test_panel_en_proceso_consulta_el_estado_en_vez_de_recargar_a_ciegas()
+    {
+        $admin = $this->admin();
+        app(EstadoBackup::class)->marcar($admin->id);
+
+        $html = $this->actingAs($admin)->get(route('backups.index'))->assertOk()->getContent();
+
+        $this->assertStringContainsString('data-backups-estado="'.e(route('backups.estado')).'"', $html);
+        $this->assertStringContainsString('en_proceso === false', $html);
+        $this->assertStringContainsString('3000', $html);
+        $this->assertStringNotContainsString('15000', $html);
+        // Un solo intervalo aunque la página llegue con wire:navigate, y se corta al salir.
+        $this->assertStringContainsString('window.__backupsEstado', $html);
+        $this->assertStringContainsString('livewire:navigating', $html);
+    }
+
+    public function test_panel_sin_backup_en_proceso_no_consulta_el_estado()
+    {
+        $html = $this->actingAs($this->admin())->get(route('backups.index'))->assertOk()->getContent();
+
+        $this->assertStringNotContainsString('data-backups-estado', $html);
+        $this->assertStringNotContainsString('window.__backupsEstado', $html);
+    }
 }
