@@ -188,4 +188,16 @@ class GenerarBackupJobTest extends TestCase
         $mal = (new BackupFinalizado(ResultadoBackup::fallo('disco lleno')))->toArray(new User);
         $this->assertStringContainsString('Backup fallido: disco lleno', $mal['mensaje']);
     }
+
+    // A6 — spec 2026-12-23-drive-no-borra-copias-necesarias
+    public function test_backup_cortado_por_tiempo_avisa_la_falla()
+    {
+        Notification::fake();
+        $admin = $this->admin();
+
+        (new GenerarBackupJob)->failed(new \Illuminate\Queue\TimeoutExceededException('has timed out'));
+
+        Notification::assertSentTo($admin, BackupFinalizado::class,
+            fn ($n) => ! $n->resultado->ok && str_contains($n->resultado->motivo, 'tiempo'));
+    }
 }

@@ -65,7 +65,7 @@ class BackupsServiceProvider extends ServiceProvider
         });
     }
 
-    /** Backup diario, limpieza local (Spatie), limpieza espejo en Drive y adjuntos semanal (si están activos). */
+    /** Backup diario, limpieza local (Spatie), limpieza en Drive y adjuntos semanal o diario (si están activos). */
     public static function programar(Schedule $schedule): Schedule
     {
         if (! filter_var(config('backups.programacion.activa', true), FILTER_VALIDATE_BOOL)) {
@@ -77,10 +77,11 @@ class BackupsServiceProvider extends ServiceProvider
         $schedule->command('backups:limpiar-drive')->dailyAt((string) config('backups.programacion.limpieza_drive', '03:40'));
 
         if (RepositorioBackups::adjuntosActivos()) {
-            $schedule->job(new GenerarBackupAdjuntosJob)->weeklyOn(
-                (int) config('backups.programacion.adjuntos_dia', 0),
-                (string) config('backups.programacion.adjuntos_hora', '04:00'),
-            );
+            $dia = config('backups.programacion.adjuntos_dia', 0);
+            $hora = (string) config('backups.programacion.adjuntos_hora', '04:00');
+            $adjuntos = $schedule->job(new GenerarBackupAdjuntosJob);
+
+            $dia === null ? $adjuntos->dailyAt($hora) : $adjuntos->weeklyOn((int) $dia, $hora);
         }
 
         return $schedule;

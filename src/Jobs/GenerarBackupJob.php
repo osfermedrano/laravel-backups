@@ -6,6 +6,7 @@ use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Queue\InteractsWithQueue;
+use Illuminate\Queue\MaxAttemptsExceededException;
 use Illuminate\Queue\SerializesModels;
 use Illuminate\Support\Facades\Log;
 use Osfermedrano\Backups\Backup\EjecutorBackup;
@@ -54,10 +55,19 @@ class GenerarBackupJob implements ShouldQueue
         $notificador->notificar($resultado, $this->solicitante());
     }
 
-    /** Si el worker mata el job (timeout), no dejar la marca "en proceso" colgada. */
+    /** Si el worker mata el job, handle() no termina: libera la marca "en proceso" y avisa acá. */
     public function failed(?\Throwable $e): void
     {
         app(EstadoBackup::class)->liberar($this->tipo());
+
+        // TimeoutExceededException es subclase. Otros errores ya los informó handle().
+        if ($e instanceof MaxAttemptsExceededException) {
+            Log::error('Backup cortado antes de terminar', ['tipo' => $this->tipo(), 'exception' => $e]);
+            app(NotificadorBackup::class)->notificar(
+                ResultadoBackup::fallo("Se cortó antes de terminar: superó el tiempo límite ({$this->timeout} s) o se reinició el worker."),
+                $this->solicitante(),
+            );
+        }
     }
 
     protected function tipo(): string

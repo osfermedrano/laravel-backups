@@ -419,4 +419,51 @@ class BackupAdjuntosTest extends TestCase
         $estado->liberar('bd');
         $this->assertFalse($estado->enProceso());
     }
+
+    // Spec 2026-12-23-drive-no-borra-copias-necesarias
+    // A3
+    public function test_sin_dia_configurado_los_adjuntos_son_diarios()
+    {
+        config(['backups.programacion.adjuntos_dia' => null, 'backups.programacion.adjuntos_hora' => '04:00']);
+
+        $eventos = collect(BackupsServiceProvider::programar(new Schedule)->events())
+            ->filter(fn ($e) => str_contains((string) $e->description, 'GenerarBackupAdjuntosJob'));
+
+        $this->assertCount(1, $eventos);
+        $this->assertSame('0 4 * * *', $eventos->first()->expression);
+    }
+
+    // A4
+    public function test_no_incluye_las_carpetas_excluidas()
+    {
+        config(['backups.adjuntos.excluir' => ['livewire-tmp']]);
+        $this->adjunto('consultas/estudio.pdf');
+        $this->adjunto('livewire-tmp/a-medio-subir.pdf');
+        $this->adjunto('livewire-tmp-2/no-es-la-misma.pdf');
+
+        $this->assertEqualsCanonicalizing(['consultas/estudio.pdf', 'livewire-tmp-2/no-es-la-misma.pdf'], $this->nombres($this->abrir($this->generar())));
+    }
+
+    // A5
+    public function test_automatico_sin_adjuntos_no_avisa_una_falla()
+    {
+        Notification::fake();
+        $this->admin();
+
+        app()->call([new GenerarBackupAdjuntosJob, 'handle']);
+
+        Notification::assertNothingSent();
+        $this->assertFalse(app(EstadoBackup::class)->enProceso());
+    }
+
+    public function test_automatico_avisa_si_habia_adjuntos_y_desaparecieron()
+    {
+        Notification::fake();
+        $admin = $this->admin();
+        $this->zipAdjuntos('2026-12-20-04-00-00');
+
+        app()->call([new GenerarBackupAdjuntosJob, 'handle']);
+
+        Notification::assertSentTo($admin, BackupFinalizado::class, fn ($n) => ! $n->resultado->ok);
+    }
 }

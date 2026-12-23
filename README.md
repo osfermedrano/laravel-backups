@@ -5,7 +5,7 @@ Backups cifrados de la base de datos para Laravel 11/12/13, con panel, descarga,
 - Backup en cola (manual + diario), solo BD, zip **cifrado** (se niega a correr sin `BACKUP_ARCHIVE_PASSWORD`).
 - Avisos in-app (database notifications) y mail *best-effort*: un SMTP caído no corta nada.
 - Panel con los últimos 10, descarga autenticada y alertas (sin contraseña / sin backups / último > 26 h).
-- Google Drive con OAuth `drive.file`: carpeta propia por app, retención espejo de la local, nunca toca archivos ajenos.
+- Google Drive con OAuth `drive.file`: carpeta propia por app. La retención usa las fechas de lo que hay en Drive (no el disco local) y solo alcanza a los backups que subió esa misma instalación (`BACKUP_NAME` + `APP_URL`). Los subidos con versiones anteriores a la 1.6 no se borran solos.
 - No requiere Livewire ni Spatie Permission. UI Blade + Tailwind, funciona sin JS.
 
 Usa [spatie/laravel-backup](https://github.com/spatie/laravel-backup) (^9|^10) por debajo.
@@ -74,11 +74,13 @@ Tailwind: agregá las vistas del paquete al escaneo de clases, por ejemplo `@sou
 Respalda una carpeta de archivos en un zip cifrado aparte. Viene apagado. Se activa con `BACKUPS_ADJUNTOS=true` y se configura en `config/backups.php`:
 
 ```php
-'adjuntos' => ['activo' => env('BACKUPS_ADJUNTOS', false), 'disco' => 'local', 'ruta' => 'adjuntos', 'conservar' => 4],
+'adjuntos' => ['activo' => env('BACKUPS_ADJUNTOS', false), 'disco' => 'local', 'ruta' => 'adjuntos', 'excluir' => [], 'conservar' => 4],
 ```
 
 - El panel ofrece elegir base de datos, adjuntos o ambos. Con ambos genera dos zips.
-- Automático: una vez por semana, domingo 04:00 (`programacion.adjuntos_dia`, `programacion.adjuntos_hora`).
+- Automático: una vez por semana, domingo 04:00 (`programacion.adjuntos_dia`, `programacion.adjuntos_hora`). Con `adjuntos_dia => null` corre todos los días.
+- `excluir`: subcarpetas que no se respaldan, por ejemplo `['livewire-tmp']`.
+- Una instalación que nunca tuvo adjuntos no recibe avisos de falla; si los tuvo y desaparecieron, sí.
 - Se guarda en `{backup.name}-adjuntos`, con su propia retención: `backup:clean` no lo toca.
 - Cada corrida copia toda la carpeta. Para muchos GB conviene una herramienta incremental como restic.
 

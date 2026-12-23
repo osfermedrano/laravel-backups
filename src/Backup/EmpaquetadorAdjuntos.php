@@ -4,6 +4,7 @@ namespace Osfermedrano\Backups\Backup;
 
 use Illuminate\Contracts\Filesystem\Filesystem;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use RuntimeException;
 use ZipArchive;
 
@@ -18,14 +19,14 @@ class EmpaquetadorAdjuntos
 
     public function ejecutar(): ResultadoBackup
     {
-        $ruta = trim((string) config('backups.adjuntos.ruta'), '/');
+        $ruta = $this->ruta();
 
         if ($ruta === '') {
             return ResultadoBackup::fallo('Falta configurar backups.adjuntos.ruta.');
         }
 
-        $origen = Storage::disk((string) config('backups.adjuntos.disco', 'local'));
-        $archivos = $origen->allFiles($ruta);
+        $origen = $this->origen();
+        $archivos = $this->archivos();
 
         if ($archivos === []) {
             return ResultadoBackup::fallo('No hay adjuntos para respaldar.');
@@ -46,6 +47,39 @@ class EmpaquetadorAdjuntos
         $this->aplicarRetencion();
 
         return ResultadoBackup::ok($destino, $bytes);
+    }
+
+    /**
+     * ¿La instalación todavía no usa adjuntos? Si ya hubo un backup de adjuntos y ahora no
+     * queda ningún archivo, NO es el caso: pudo perderse la carpeta y hay que avisar.
+     */
+    public function sinUso(): bool
+    {
+        return $this->ruta() !== '' && $this->archivos() === [] && $this->repositorio->listarAdjuntos()->isEmpty();
+    }
+
+    private function ruta(): string
+    {
+        return trim((string) config('backups.adjuntos.ruta'), '/');
+    }
+
+    private function origen(): Filesystem
+    {
+        return Storage::disk((string) config('backups.adjuntos.disco', 'local'));
+    }
+
+    /** @return string[] archivos a respaldar, sin las subcarpetas excluidas */
+    private function archivos(): array
+    {
+        $excluidas = array_map(
+            fn ($carpeta) => $this->ruta().'/'.trim((string) $carpeta, '/').'/',
+            (array) config('backups.adjuntos.excluir', []),
+        );
+
+        return array_values(array_filter(
+            $this->origen()->allFiles($this->ruta()),
+            fn ($archivo) => ! Str::startsWith($archivo, $excluidas),
+        ));
     }
 
     /** @param string[] $archivos */
