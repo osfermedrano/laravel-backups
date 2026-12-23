@@ -4,22 +4,22 @@ namespace Osfermedrano\Backups\Console;
 
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Log;
-use Osfermedrano\Backups\Backup\RepositorioBackups;
 use Osfermedrano\Backups\Drive\ConexionDrive;
 use Osfermedrano\Backups\Drive\DestinoDrive;
+use Osfermedrano\Backups\Drive\RetencionDrive;
 use Osfermedrano\Backups\Drive\SubidaDrive;
 
 /**
- * Retención en Drive = espejo de la local: borra en Drive los backups que la limpieza
- * local (backup:clean) ya eliminó. Nunca toca archivos que no sean backups de la app.
+ * Aplica en Drive la retención configurada, según las fechas de lo que hay en Drive
+ * (nunca según el disco local). Solo ve los backups que subió esta instalación.
  */
 class LimpiarDrive extends Command
 {
     protected $signature = 'backups:limpiar-drive';
 
-    protected $description = 'Aplica en Google Drive la misma retención que en local';
+    protected $description = 'Borra de Google Drive los backups vencidos de esta instalación';
 
-    public function handle(ConexionDrive $conexion, RepositorioBackups $repositorio): int
+    public function handle(ConexionDrive $conexion, RetencionDrive $retencion): int
     {
         if (! $conexion->conectado()) {
             $this->info('Google Drive no conectado: nada que limpiar.');
@@ -29,12 +29,7 @@ class LimpiarDrive extends Command
 
         try {
             $destino = app(DestinoDrive::class);
-            $locales = $repositorio->listarTodos()->pluck('nombre')->all();
-
-            $borrar = array_filter(
-                $destino->listar(),
-                fn ($nombre) => RepositorioBackups::esNombreDeBackup($nombre) && ! in_array($nombre, $locales, true)
-            );
+            $borrar = $retencion->vencidos($destino->listar());
 
             foreach ($borrar as $nombre) {
                 $destino->borrar($nombre);

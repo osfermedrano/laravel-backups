@@ -74,7 +74,7 @@ class RepositorioBackups
                 'nombre' => basename($ruta),
                 'ruta' => $ruta,
                 'bytes' => $this->disco()->size($ruta),
-                'fecha' => Carbon::createFromFormat('Y-m-d-H-i-s', str_replace(self::PREFIJO_ADJUNTOS, '', basename($ruta, '.zip'))),
+                'fecha' => self::fechaDe($ruta),
             ])
             ->sortByDesc('fecha')
             ->values();
@@ -84,6 +84,17 @@ class RepositorioBackups
     public static function esNombreDeBackup(string $nombre): bool
     {
         return preg_match(self::PATRON, $nombre) || preg_match(self::PATRON_ADJUNTOS, $nombre);
+    }
+
+    public static function esNombreDeAdjuntos(string $nombre): bool
+    {
+        return (bool) preg_match(self::PATRON_ADJUNTOS, $nombre);
+    }
+
+    /** Fecha que lleva el nombre de un backup (base o adjuntos). */
+    public static function fechaDe(string $nombre): Carbon
+    {
+        return Carbon::createFromFormat('Y-m-d-H-i-s', str_replace(self::PREFIJO_ADJUNTOS, '', basename($nombre, '.zip')));
     }
 
     /** Ruta del backup si el nombre es válido y existe; null en otro caso (evita path traversal). */

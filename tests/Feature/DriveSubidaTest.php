@@ -108,23 +108,6 @@ class DriveSubidaTest extends TestCase
         $this->notificado(fn ($r) => ! $r->ok);
     }
 
-    // CA15
-    public function test_limpieza_borra_en_drive_solo_lo_que_ya_no_esta_en_local()
-    {
-        $this->conectado();
-        $this->backupFalso('2026-11-01-03-00-00');
-        $this->mock(DestinoDrive::class, function ($m) {
-            $m->shouldReceive('listar')->andReturn([
-                '2026-11-02-03-00-00.zip', '2026-11-01-03-00-00.zip', // siguen en local
-                '2026-10-01-03-00-00.zip',                            // limpiado en local
-                'notas-mias.txt',                                     // ajeno al patrón: nunca se toca
-            ]);
-            $m->shouldReceive('borrar')->once()->with('2026-10-01-03-00-00.zip');
-        });
-
-        $this->assertSame(0, Artisan::call('backups:limpiar-drive'));
-    }
-
     public function test_limpieza_sin_conexion_no_hace_nada()
     {
         $this->mock(DestinoDrive::class, fn ($m) => $m->shouldNotReceive('listar'));

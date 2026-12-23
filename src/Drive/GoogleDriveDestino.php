@@ -13,6 +13,9 @@ class GoogleDriveDestino implements DestinoDrive
 {
     private const CARPETA_MIME = 'application/vnd.google-apps.folder';
 
+    /** Propiedad privada de la app en cada archivo: qué instalación lo subió. */
+    private const MARCA = 'backups_instalacion';
+
     private const CHUNK = 5 * 1024 * 1024;
 
     private ?Drive $servicio = null;
@@ -26,7 +29,11 @@ class GoogleDriveDestino implements DestinoDrive
         $cliente = $drive->getClient();
         $cliente->setDefer(true);
 
-        $request = $drive->files->create(new DriveFile(['name' => $nombre, 'parents' => [$carpeta]]), ['fields' => 'id']);
+        $request = $drive->files->create(new DriveFile([
+            'name' => $nombre,
+            'parents' => [$carpeta],
+            'appProperties' => [self::MARCA => $this->instalacion()],
+        ]), ['fields' => 'id']);
         $subida = new MediaFileUpload($cliente, $request, 'application/zip', null, true, self::CHUNK);
         $subida->setFileSize(filesize($rutaLocal));
 
@@ -58,7 +65,21 @@ class GoogleDriveDestino implements DestinoDrive
         }
     }
 
-    /** @return array<string, string[]> nombre => ids */
+    /**
+     * Identifica a esta instalación. Sale de la config y no de la base: una base copiada
+     * a otro proyecto (o a staging) trae la misma carpeta y el mismo token de Drive.
+     */
+    private function instalacion(): string
+    {
+        return sha1(config('backup.backup.name').'|'.rtrim((string) config('app.url'), '/'));
+    }
+
+    /**
+     * Archivos propios de la carpeta. Los de otra instalación, o los que subió una versión
+     * del paquete sin marca, se ignoran: ante la duda, no se borra.
+     *
+     * @return array<string, string[]> nombre => ids
+     */
     private function archivos(): array
     {
         $carpeta = $this->carpetaId();
@@ -68,12 +89,14 @@ class GoogleDriveDestino implements DestinoDrive
         do {
             $lista = $this->drive()->files->listFiles([
                 'q' => "'{$carpeta}' in parents and trashed = false",
-                'fields' => 'nextPageToken, files(id, name)',
+                'fields' => 'nextPageToken, files(id, name, appProperties)',
                 'pageSize' => 1000,
                 'pageToken' => $pagina,
             ]);
             foreach ($lista->getFiles() as $f) {
-                $resultado[$f->getName()][] = $f->getId();
+                if ((((array) $f->getAppProperties())[self::MARCA] ?? null) === $this->instalacion()) {
+                    $resultado[$f->getName()][] = $f->getId();
+                }
             }
             $pagina = $lista->getNextPageToken();
         } while ($pagina);

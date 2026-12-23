@@ -335,18 +335,6 @@ class BackupAdjuntosTest extends TestCase
         app()->call([new GenerarBackupAdjuntosJob($this->admin()->id), 'handle']);
     }
 
-    public function test_limpiar_drive_conserva_adjuntos_locales_y_borra_los_vencidos()
-    {
-        $this->zipAdjuntos('2026-10-15-04-00-00');
-        $this->mock(ConexionDrive::class, fn ($m) => $m->shouldReceive('conectado')->andReturn(true));
-        $this->mock(DestinoDrive::class, function ($m) {
-            $m->shouldReceive('listar')->andReturn(['adjuntos-2026-10-15-04-00-00.zip', 'adjuntos-2026-10-01-04-00-00.zip', 'ajeno.zip']);
-            $m->shouldReceive('borrar')->once()->with('adjuntos-2026-10-01-04-00-00.zip');
-        });
-
-        Artisan::call('backups:limpiar-drive');
-    }
-
     // CA10
     public function test_programa_adjuntos_una_vez_por_semana_sin_duplicar_bd()
     {
